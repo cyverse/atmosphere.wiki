@@ -1,5 +1,3 @@
-# Blueprint for Atmosphere(2) script, "application_to_provider.py"
-
 Use case: Adding a provider to Atmosphere(1) deployment, need to make applications available on the new provider.
 
 This script will accomplish that. Handles population of image data and metadata. Takes an application ID and a provider ID as input.
