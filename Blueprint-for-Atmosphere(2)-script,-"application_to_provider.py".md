@@ -35,7 +35,7 @@ For each ApplicationVersion of the specified application:
 - Regarding private images and owners/members:
   - In order for private images to work on a new provider, both image ownership and membership must also transfer. Must determine new UUIDs for owner and members on new provider and set accordingly. (Atmosphere should also know this with Application membership and ApplicationVersion membership, to the extent it is used)
   - If owner has identity on desintation provider then set owner to that identity, else set owner to atmosphere administrator
-  - If image maintainer does not have an identity on destination provider, script should error out unless ran with `--force`, in which case the atmosphere administrator will become the owner, and only members with identities on new cloud will be transferred
+  - If image maintainer does not have an identity on destination provider, script should error out unless ran with something like `--force`, in which case the atmosphere administrator will become the owner, and only members with identities on new cloud will be transferred
   - Script needs to be idempotent: if image already exists on destination provider with the same name, then only update ownership / membership.
 
 - Regarding replication between providers:
