@@ -9,11 +9,14 @@ For each ApplicationVersion of the specified application:
 
 ### Image copy process
 - Get image from existing cloud
-  - Get metadata (all properties, container_format, disk_format, is_public, name, owner?)
+  - Get metadata (all properties, container_format, disk_format, is_public, name, owner, members)
+  - Look up usernames of owner and members, from existing cloud or from Atmosphere DB?
   - Get location
 - Put image on new cloud
   - Create new image
-  - Set metadata (all properties, container_format, disk_format, is_public, name, owner?)
+  - Look up user IDs of owner and members (we already know usernames)
+  - Set metadata (all properties, container_format, disk_format, is_public, name, owner, members)
+  - Set
 - Transfer image to new storage location
   - Option 1 using glance client:
     - (simple way that doesn't violate abstractions but xfers more data)
@@ -31,9 +34,7 @@ For each ApplicationVersion of the specified application:
 
 - Regarding private images and owners/members:
   - In order for private images to work on a new provider, both image ownership and membership must also transfer. Must determine new UUIDs for owner and members on new provider and set accordingly. (Atmosphere should also know this with Application membership and ApplicationVersion membership, to the extent it is used)
-  - In script, option to set authorship ("owner" in glance) and membership, or just leave these alone
-  - Ensure that atmoadmin is always an image member?
-  - If owner has identity on desintation provider then set owner to that identnity, else set owner to atmosphree administrator
+  - If owner has identity on desintation provider then set owner to that identity, else set owner to atmosphere administrator
   - If image maintainer does not have an identity on destination provider, script should error out unless ran with `--force`, in which case the atmosphere administrator will become the owner, and only members with identities on new cloud will be transferred
   - Script needs to be idempotent: if image already exists on destination provider with the same name, then only update ownership / membership.
 
@@ -53,6 +54,11 @@ For each ApplicationVersion of the specified application:
   - They may be deceptively labeled in Glance as `disk_format` of `qcow2`
   - Team has tried unsuccessfully to "convert" these to qcow2 etc in the past
   - "First pass" of script can ignore these but ultimately we must have a strategy for migrating community AMI-based images and phasing out AMI-based base/featured images
+
+## Questions
+- Ensure that atmoadmin is always an image member?
+- Source of truth for image owner/members should be Atmosphere(2) or Glance DB for an existing provider?
+- Do we care about image members for public images?
 
 ## Answered Questions
 - Does image owner (in glance) matter? Do we care if it is 'atmoadmin' in all cases?
