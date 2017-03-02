@@ -59,6 +59,7 @@ For each ApplicationVersion of the specified application:
 - Ensure that atmoadmin is always an image member?
 - Source of truth for image owner/members should be Atmosphere(2) or Glance DB for an existing provider?
 - Do we care about image members for public images?
+- Is there a typical "staging directory" that we use on the Atmosphere server for images?
 
 ## Answered Questions
 - Does image owner (in glance) matter? Do we care if it is 'atmoadmin' in all cases?
