@@ -56,7 +56,7 @@ For each ApplicationVersion of the specified application:
   - "First pass" of script can ignore these but ultimately we must have a strategy for migrating community AMI-based images and phasing out AMI-based base/featured images
 
 ## Questions
-- Ensure that atmoadmin is always an image member?
+- Ensure that Atmosphere administrator is always an image member?
 - Is there a typical "staging directory" that we use on the Atmosphere server for images?
 
 ## Answered Questions
