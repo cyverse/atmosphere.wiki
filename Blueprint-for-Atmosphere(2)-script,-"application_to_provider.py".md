@@ -2,31 +2,81 @@ Use case: Adding a provider to Atmosphere(1) deployment, need to make applicatio
 
 This script will accomplish that. Handles population of image data and metadata. Takes an application ID and a provider ID as input.
 
-## Procedure
-For each ApplicationVersion of the specified application:
-- Copy the Glance image to new provider (see Image copy process below)
-- Create a ProviderMachine and an InstanceSource for that ApplicationVersion, populating InstanceSource.identifier with the Glance image ID
+## Design Assumptions
+- Atmosphere(2) database is the source of truth for image metadata, so when making changes we overwrite whatever is in Glance database with what Atmosphere(2) knows
 
-### Image copy process
-- Get image from existing cloud
-  - Get metadata (all properties, container_format, disk_format, is_public, name, owner, members)
-  - Look up usernames of owner and members, from existing cloud or from Atmosphere DB?
-  - Get location
-- Put image on new cloud
-  - Create new image
-  - Look up user IDs of owner and members (we already know usernames)
-  - Set metadata (all properties, container_format, disk_format, is_public, name, owner, members)
-  - Set
-- Transfer image to new storage location
-  - Option 1 using glance client:
-    - (simple way that doesn't violate abstractions but xfers more data)
-    - Download image from existing provider
-    - Upload image to new provider
-  - Option 2 using Python iRODS client:
-    - (Requires Atmosphere(1) to know about how images are stored in iRODS, but will be faster)
-    - Derive iRODS path from glance location
-    - `icp` file to iRODS collection for new provider
-    - Set `irods://` URI location for image in glance
+## Procedure
+Parse arguments:
+  - Ensure that arguments make sense
+  - Fetch Application and Provider objects from user-provided application ID and provider ID
+  - Fetch source Provider object from optional user-provided source provider ID
+
+Get an account driver and image manager for destination provider
+(We don't get these for source provider yet because each ApplicationVersion may have different available source providers)
+
+Get Application-specific metadata that we'll need from Atmosphere(2), and resolve metadata identifiers on destination provider:
+- Application owner user/group(?) UUID on destination provider
+  - If Application owner is missing from destination cloud, either raise exception or set owner to atmosphere administrator if `--ignore-missing-owner` set
+- Application member users/groups(?), if image is private
+  - Deduplicate Application members and ApplicationVersion members
+  - Resolve application member UUIDs on destination provider
+  - If Application members are missing from destination cloud, either raise exception or ignore them if `--ignore-missing-members` set
+- Application tags
+
+For each ApplicationVersion of the specified Application:
+
+  - Check if the ApplicationVersion already has a ProviderMachine/InstanceSource(?) for destination provider
+    - If so, we don't need to create one
+    - If not, we will create one later
+
+  - Resolve a source provider
+    - If specified by user calling script, ensure this ApplicationVersion has a ProviderMachine for source provider
+    - If not specified, choose one *that is not the destination provider*
+  - Get an account driver and image manager for source provider
+
+  - Look up image UUID in source provider (ProviderMachine.identifier)
+  - Get source image metadata (JSON?) from Glance, which contains these things we need (maybe more?):
+    - container_format
+    - disk_format
+    - size
+    - checksum
+
+  - Migrate Glance image, if needed
+    - If this ApplicationVersion already has a ProviderMachine/InstanceSource for destination provider, look for image UUID in Atmosphere(2) database
+    - If we don't have an image in Glance on destination provider which matches UUID in Atmosphere(2) database:
+    - Create image and keep UUID for later putting into database
+
+      - Set metadata on existing image
+        - Do this every time, it's easier than figuring out what needs to change and changing only that
+        - Fields:
+          - container_format (from metadata of image in source provider)
+          - disk_format (from metadata of image in source provider)
+          - visibility (from Application.private)
+          - owner
+          - members
+          - tags
+          - application_name
+          - application_version
+          - application_description
+          - application_owner
+          - application_tags?
+          - application_uuid
+
+  - Populate image data, if needed
+    - If we have an existing image UUID in destination provider, get its checksum, compare with checksum in source provider
+    - If image does not exist on destination provider, or it exists but the checksum doesn't match, we must transfer image data
+      - Loop until checksum matches between providers, or we try a few times and give up
+        - If using Glance client to transfer:
+          - Download image data from source provider
+            - Don't download image data if we already have a local copy and the checksum matches (Chromogenic fix)
+          - Upload image data to destination provider
+        - If using iRODS to transfer:
+          - Derive iRODS path from glance location
+          - `icp` file to iRODS collection for new provider
+          - Set `irods://` URI location for image in glance
+
+  - Create/update ProviderMachine and InstanceSource for destination provider, if it doesn't exist already
+    - Populate InstanceSource.identifier with the Glance image ID
 
 ## Conversation with Steve 2017-02-27
 
@@ -56,6 +106,10 @@ For each ApplicationVersion of the specified application:
   - "First pass" of script can ignore these but ultimately we must have a strategy for migrating community AMI-based images and phasing out AMI-based base/featured images
 
 ## Questions
+- Is `Application.created_by` in Atmosphere(2) the image owner?
+- In Atmosphere(2), are images owned by User or Group objects?
+- How to determine Atmosphere(2) administrator account? `provider.admin.created_by.username`?
+- Do we care about start and end dates for ApplicationVersion?
 - Ensure that Atmosphere administrator is always an image member?
 - Is there a typical "staging directory" that we use on the Atmosphere server for images?
 
