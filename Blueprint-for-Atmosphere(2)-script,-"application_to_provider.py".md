@@ -57,7 +57,6 @@ For each ApplicationVersion of the specified application:
 
 ## Questions
 - Ensure that atmoadmin is always an image member?
-- Source of truth for image owner/members should be Atmosphere(2) or Glance DB for an existing provider?
 - Is there a typical "staging directory" that we use on the Atmosphere server for images?
 
 ## Answered Questions
@@ -69,3 +68,5 @@ For each ApplicationVersion of the specified application:
   - Atmosphere already knows which metadata matters to it. We should (for example) be able to migrate images without 
 - How are tags handled, why are tags in Atmosphere(2) sometimes different than tags stored in Glance metadata?
   - Steve says tags probably out of sync between Atmosphere and OpenStack because Atmosphere sets tags on image creation but not on image update, bug to be fixed
+- Source of truth for image owner/members should be Atmosphere(2) or Glance DB for an existing provider?
+  - Atmosphere(2)
