@@ -1,6 +1,19 @@
 Use case: Adding a provider to Atmosphere(1) deployment, need to make applications available on the new provider.
 
-This script will accomplish that. Handles population of image data and metadata. Takes an application ID and a provider ID as input.
+This script makes an Application (a.k.a. image) available on a specified new
+provider by doing any/all of the following as needed:
+
+ - Transfers image data one of two ways
+   - Using Glance API
+   - Future coming soon: using iRODS for Atmosphere(0)
+ - Populates image metadata
+ - (Future coming soon) if Application uses an AMI-style image, ensures the
+   kernel (AKI) and ramdisk (ARI) images are also present on destination
+   provider, and sets appropriate properties
+ - Creates models (ProviderMachine, InstanceSource) in Atmosphere database
+
+Gracefully handles the case where destination provider is already partially
+populated with image data/metadata (missing information will be added).
 
 ## Design Assumptions
 - Atmosphere(2) database is the source of truth for image metadata, so when making changes we overwrite whatever is in Glance database with what Atmosphere(2) knows
