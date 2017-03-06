@@ -1,24 +1,3 @@
-Use case: Adding a provider to Atmosphere(1) deployment, need to make applications available on the new provider.
-
-This script makes an Application (a.k.a. image) available on a specified new
-provider by doing any/all of the following as needed:
-
- - Transfers image data one of two ways
-   - Using Glance API
-   - Future coming soon: using iRODS for Atmosphere(0)
- - Populates image metadata
- - (Future coming soon) if Application uses an AMI-style image, ensures the
-   kernel (AKI) and ramdisk (ARI) images are also present on destination
-   provider, and sets appropriate properties
- - Creates models (ProviderMachine, InstanceSource) in Atmosphere database
-
-Gracefully handles the case where destination provider is already partially
-populated with image data/metadata (missing information will be added).
-
-## Design Assumptions
-- Atmosphere(2) database is the source of truth for image metadata, so when making changes we overwrite whatever is in Glance database with what Atmosphere(2) knows
-
-## Procedure
 Parse arguments:
   - Ensure that arguments make sense
   - Fetch Application and Provider objects from user-provided application ID and provider ID
@@ -54,86 +33,41 @@ For each ApplicationVersion of the specified Application:
     - size
     - checksum
 
-  - Migrate Glance image, if needed
+  - Migrate Glance image as needed
     - If this ApplicationVersion already has a ProviderMachine/InstanceSource for destination provider, look for image UUID in Atmosphere(2) database
     - If we don't have an image in Glance on destination provider which matches UUID in Atmosphere(2) database:
-    - Create image and keep UUID for later putting into database
+      - Create image and keep UUID for later putting into database
 
-      - Set metadata on existing image
-        - Do this every time, it's easier than figuring out what needs to change and changing only that
-        - Fields:
-          - container_format (from metadata of image in source provider)
-          - disk_format (from metadata of image in source provider)
-          - visibility (from Application.private)
-          - owner
-          - members
-          - tags
-          - application_name
-          - application_version
-          - application_description
-          - application_owner
-          - application_tags?
-          - application_uuid
+    - Populate image metadata
+      - Do this every time, it's easier than figuring out what needs to change and changing only that
+      - Fields:
+        - container_format (from metadata of image in source provider)
+        - disk_format (from metadata of image in source provider)
+        - visibility (from Application.private)
+        - owner UUID (determined earlier in script)
+        - members UUIDs (determined earlier in script)
+        - tags (determined earlier in script)
+        - application_name (application.name)
+        - application_version (app_version.name?)
+        - application_description (application.description)
+        - application_owner (application.created_by.user?)
+        - application_tags?
+        - application_uuid (`str(application.uuid)`)
+        - min_disk?
+        - min_ram?
 
-  - Populate image data, if needed
-    - If we have an existing image UUID in destination provider, get its checksum, compare with checksum in source provider
-    - If image does not exist on destination provider, or it exists but the checksum doesn't match, we must transfer image data
-      - Loop until checksum matches between providers, or we try a few times and give up
-        - If using Glance client to transfer:
-          - Download image data from source provider
-            - Don't download image data if we already have a local copy and the checksum matches (Chromogenic fix)
-          - Upload image data to destination provider
-        - If using iRODS to transfer:
-          - Derive iRODS path from glance location
-          - `icp` file to iRODS collection for new provider
-          - Set `irods://` URI location for image in glance
+    - Populate image data, if needed
+      - If we have an existing image UUID in destination provider, get its checksum, compare with checksum in source provider
+      - If image does not exist on destination provider, or it exists but the checksum doesn't match, we must transfer image data
+        - Loop until checksum matches between providers, or we try a few times and give up
+          - If using Glance client to transfer:
+            - Download image data from source provider
+              - Don't download image data if we already have a local copy and the checksum matches (Chromogenic fix?)
+            - Upload image data to destination provider
+          - If using iRODS to transfer:
+            - Derive iRODS path from glance location
+            - `icp` file to iRODS collection for new provider
+            - Set `irods://` URI location for image in glance
 
   - Create/update ProviderMachine and InstanceSource for destination provider, if it doesn't exist already
     - Populate InstanceSource.identifier with the Glance image ID
-
-## Conversation with Steve 2017-02-27
-
-- Steve interested in using iRODS copy to skip glance download/upload, for clouds with iRODS-backed glance. download/upload not only takes longer, has been less reliable with many GBs of image data over HTTPS.
-
-- Regarding private images and owners/members:
-  - In order for private images to work on a new provider, both image ownership and membership must also transfer. Must determine new UUIDs for owner and members on new provider and set accordingly. (Atmosphere should also know this with Application membership and ApplicationVersion membership, to the extent it is used)
-  - If owner has identity on desintation provider then set owner to that identity, else set owner to atmosphere administrator
-  - If image maintainer does not have an identity on destination provider, script should error out unless ran with something like `--force`, in which case the atmosphere administrator will become the owner, and only members with identities on new cloud will be transferred
-  - Script needs to be idempotent: if image already exists on destination provider with the same name, then only update ownership / membership.
-
-- Regarding replication between providers:
-  - In the past there has been a master/slave relationship where the glance database has been replicated (at SQL level) from one cloud (e.g. IU Cloud) to another (e.g. TACC Cloud). This isn't feasible going forward because we'll be supporting heterogenous versions of OpenStack with different glance DB schemas. We can't replicate image UUIDs to new provider, they will be different
-  - This workflow has previously been sort-of-handled by [migrate_instance_task](https://github.com/cyverse/chromogenic/blob/master/chromogenic/tasks.py#L36) in chromogenic: downloads image from authoring provider, runs a bunch of bash to sanitize user-specific parts, uploads image to destination provider. But Steve and I agree that the workflow needed here is Atmosphere-specific and can reasonably exist as an Atmosphere script.
-
-- Regarding image properties (a.k.a. "metadata"):
-  - Script should have an option to migrate or not migrate properties
-  - If we do migrate image properties, kernel_id and ramdisk_id won't apply to new cloud, will need to correct them (more on this later)
-  - Steve says tags probably out of sync between Atmosphere and OpenStack because Atmosphere sets tags on image creation but not on image update
-
-- Regarding Amazon AMI-based images:
-  - Example: f77cb286-d5fc-4a3e-b15b-98e5a9dd2a86 on iPlant Tucson Cloud
-  - Have `kernel_id` and `ramdisk_id` properties. These UUIDs point to Amazon AKI and ARI images (respectively) which are required for the main image to boot
-    - Since these UUIDs would be different on new cloud, they would need to be corrected during migration process
-  - They may be deceptively labeled in Glance as `disk_format` of `qcow2`
-  - Team has tried unsuccessfully to "convert" these to qcow2 etc in the past
-  - "First pass" of script can ignore these but ultimately we must have a strategy for migrating community AMI-based images and phasing out AMI-based base/featured images
-
-## Questions
-- Is `Application.created_by` in Atmosphere(2) the image owner?
-- In Atmosphere(2), are images owned by User or Group objects?
-- How to determine Atmosphere(2) administrator account? `provider.admin.created_by.username`?
-- Do we care about start and end dates for ApplicationVersion?
-- Ensure that Atmosphere administrator is always an image member?
-- Is there a typical "staging directory" that we use on the Atmosphere server for images?
-
-## Answered Questions
-- Do we care about image members for public images?
-  - No, public images cannot have members per Glance API docs
-- Does image owner (in glance) matter? Do we care if it is 'atmoadmin' in all cases?
-  - Yes, community-maintained images will be owned by the maintainer, this is important if image is not public
-- Which image metadata does and doesn't matter to Atmosphere(2)?
-  - Atmosphere already knows which metadata matters to it. We should (for example) be able to migrate images without 
-- How are tags handled, why are tags in Atmosphere(2) sometimes different than tags stored in Glance metadata?
-  - Steve says tags probably out of sync between Atmosphere and OpenStack because Atmosphere sets tags on image creation but not on image update, bug to be fixed
-- Source of truth for image owner/members should be Atmosphere(2) or Glance DB for an existing provider?
-  - Atmosphere(2)
