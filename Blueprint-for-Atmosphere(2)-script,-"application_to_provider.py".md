@@ -19,79 +19,85 @@ populated with image data/metadata (missing information will be added).
 - Atmosphere(2) database is the source of truth for image metadata, so every time we touch a Glance image, we overwrite whatever is in Glance database with what Atmosphere(2) knows
 
 ## Procedure
-Parse arguments:
-  - Ensure that arguments make sense
-  - Fetch Application and Provider objects from user-provided application ID and provider ID
-  - Fetch source Provider object from optional user-provided source provider ID
+### Parse arguments
+- Fetch Application and Provider objects from user-provided application ID and provider ID
+- Fetch source Provider object from optional user-provided source provider ID
 
+### Get Access to Destination Provider
 Get an account driver and image manager for destination provider
 (We don't get these for source provider yet because each ApplicationVersion may have different available source providers)
 
-Get Application-specific metadata that we'll need from Atmosphere(2), and resolve metadata identifiers on destination provider:
-- Application owner user/group(?) UUID on destination provider
+### Get Application-Specific Metadata from Atmosphere(2) and resolve identifiers on destination provider
+- Application owner
+  - Determine tenant UUID on destination provider
   - If Application owner is missing from destination cloud, either raise exception or set owner to atmosphere administrator if `--ignore-missing-owner` set
-- Application member users/groups(?), if image is private
+- Application members, if image is private
   - Deduplicate Application members and ApplicationVersion members
-  - Resolve application member UUIDs on destination provider
+  - Resolve application member tenant UUIDs on destination provider
   - If Application members are missing from destination cloud, either raise exception or ignore them if `--ignore-missing-members` set
 - Application tags
 
-For each ApplicationVersion of the specified Application:
+### Loop for each ApplicationVersion of the specified Application
 
-  - Check if the ApplicationVersion already has a ProviderMachine/InstanceSource(?) for destination provider
-    - If so, we don't need to create one
-    - If not, we will create one later
+#### Choose a Source Provider (for image data + some metadata) and Get Access
+- If specified by user calling script, ensure this ApplicationVersion has an InstanceSource+ProviderMachine for given source provider
+- If not specified, choose one *that is not the destination provider*
+- Get an account driver and image manager for source provider
 
-  - Resolve a source provider
-    - If specified by user calling script, ensure this ApplicationVersion has a ProviderMachine for source provider
-    - If not specified, choose one *that is not the destination provider*
-  - Get an account driver and image manager for source provider
+#### Get Image-Specific Metadata from Source Provider
+- Look up image UUID in source provider (ProviderMachine.identifier)
+- Get source image metadata (JSON?) from Glance, which contains these things we need (maybe more?):
+  - container_format
+  - disk_format
+  - size
+  - checksum
 
-  - Look up image UUID in source provider (ProviderMachine.identifier)
-  - Get source image metadata (JSON?) from Glance, which contains these things we need (maybe more?):
-    - container_format
-    - disk_format
-    - size
-    - checksum
+#### Check for existing ProviderMachine+InstanceSource on destination provider
+- If exists, we don't need to create one
+- If not exists, we will create one later
 
-  - Migrate Glance image as needed
-    - If this ApplicationVersion already has a ProviderMachine/InstanceSource for destination provider, look for image UUID in Atmosphere(2) database
-    - If we don't have an image in Glance on destination provider which matches UUID in Atmosphere(2) database:
-      - Create image and keep UUID for later putting into database
+#### Create Glance Image (as needed)
+- If this ApplicationVersion already has a ProviderMachine/InstanceSource for destination provider (determined earlier), determine if InstanceSource's identifier exists as a UUID on destination provider
+- If no InstanceSource on destinaton provider, or InstanceSource's identifier doesn't exist as UUID on destination provider:
+  - Create image and keep UUID for later putting into database
 
-    - Populate image metadata
-      - Do this every time, it's easier than figuring out what needs to change and changing only that
-      - Fields:
-        - container_format (from metadata of image in source provider)
-        - disk_format (from metadata of image in source provider)
-        - visibility (from Application.private)
-        - owner UUID (determined earlier in script)
-        - members UUIDs (determined earlier in script)
-        - tags (determined earlier in script)
-        - application_name (application.name)
-        - application_version (app_version.name?)
-        - application_description (application.description)
-        - application_owner (application.created_by.user?)
-        - application_tags?
-        - application_uuid (`str(application.uuid)`)
-        - min_disk?
-        - min_ram?
+#### Migrate Glance Image Data+Metadata
+##### Populate Image Metadata (do this every time)
+- Fields:
+  - container_format (from metadata of image in source provider)
+  - disk_format (from metadata of image in source provider)
+  - visibility (from Application.private)
+  - owner UUID (determined earlier in script)
+  - members UUIDs (determined earlier in script)
+  - tags (determined earlier in script)
+  - application_name (application.name)
+  - application_version (app_version.name?)
+  - application_description (application.description)
+  - application_owner (application.created_by.user?)
+  - application_tags?
+  - application_uuid (`str(application.uuid)`)
+  - min_disk?
+  - min_ram?
 
-    - Populate image data, if needed
-      - If we have an existing image UUID in destination provider, get its checksum, compare with checksum in source provider
-      - If image does not exist on destination provider, or it exists but the checksum doesn't match, we must transfer image data
-        - Loop until checksum matches between providers, or we try a few times and give up
-          - If using Glance client to transfer:
-            - Download image data from source provider
-              - Don't download image data if we already have a local copy and the checksum matches (Chromogenic fix?)
-            - Upload image data to destination provider
-          - If using iRODS to transfer:
-            - Derive iRODS path from glance location
-            - `icp` file to iRODS collection for new provider
-            - Set `irods://` URI location for image in glance
+##### Populate Image Data (do this only if needed)
+- Get checksum of UUID on destination provider, compare with checksum in source provider
+- Loop until checksum matches between providers, or we try a few times and give up
+  - If using Glance client to transfer:
+    - Download image data from source provider
+      - Don't download image data if we already have a local copy and the checksum matches (Chromogenic fix or don't use Chromogenic?)
+    - Upload image data to destination provider
+  - If using iRODS to transfer:
+    - Need to collect some new arguments
+    - Derive iRODS path from glance location
+    - `icp` file to iRODS collection for new provider
+    - Set `irods://` URI location for image in glance
 
-  - Create/update ProviderMachine and InstanceSource for destination provider, if it doesn't exist already
-    - Populate InstanceSource.identifier with the Glance image ID
+#### Create/update ProviderMachine and InstanceSource for destination provider
+- If existing ProviderMachine + InstanceSource and we created a new Glance image, update InstanceSource's identifier reflecting new UUID
+- Else,
+  - Create new InstanceSource, passing required fields, all of which we now know
+    - What to do about created_by_identity when Application owner has no identity on destination cloud? Leave blank?
+  - What to do about end_date?
 
 ## Conversation with Steve 2017-02-27
 
@@ -124,7 +130,7 @@ For each ApplicationVersion of the specified Application:
 - Is `Application.created_by` in Atmosphere(2) the image owner?
 - In Atmosphere(2), are images owned by User or Group objects?
 - How to determine Atmosphere(2) administrator account? `provider.admin.created_by.username`?
-- Do we care about start and end dates for ApplicationVersion?
+- Do we care about start and end dates for ApplicationVersion? For InstanceSource? Where do we store start and end dates?
 - Ensure that Atmosphere administrator is always an image member?
 - Is there a typical "staging directory" that we use on the Atmosphere server for images?
 
