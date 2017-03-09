@@ -131,6 +131,7 @@ Get an account driver and image manager for destination provider
 ## Questions
 - In Atmosphere(2), are images owned by User or Group objects?
 - Does glance.images.update() PUT or PATCH (in REST nomenclature)? Does it matter here?
+  - [PUT vs PATCH](https://stackoverflow.com/questions/28459418/rest-api-put-vs-patch-with-real-life-examples)
 
 ## Answered Questions
 - Do we care about image members for public images?
@@ -155,4 +156,4 @@ Get an account driver and image manager for destination provider
 - Is there a typical "staging directory" that we use on the Atmosphere server for images?
   - `/storage`?
 - What do about https://wiki.openstack.org/wiki/Glance-v2-community-image-visibility-design? This has changed between Havana and Newton
-  - Behavior seems less strict than that document
+  - Behavior seems less strict than that document, don't worry about it for now?
