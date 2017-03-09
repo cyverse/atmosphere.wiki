@@ -129,19 +129,7 @@ Get an account driver and image manager for destination provider
   - "First pass" of script can ignore these but ultimately we must have a strategy for migrating community AMI-based images and phasing out AMI-based base/featured images
 
 ## Questions
-- Is `Application.created_by` in Atmosphere(2) the image owner?
-  - No, use `app.created_by_identity.project_name()`
 - In Atmosphere(2), are images owned by User or Group objects?
-- How to determine Atmosphere(2) administrator account? `provider.admin.created_by.username`?
-  - `provider.admin.project_name()`
-- Do we care about start and end dates for ApplicationVersion? For InstanceSource? Where do we store start and end dates?
-  - Make start and end dates the same as InstanceSource of source provider
-- Ensure that Atmosphere administrator is always an image member?
-  - Yes
-- Is there a typical "staging directory" that we use on the Atmosphere server for images?
-  - `/storage`?
-- What do about https://wiki.openstack.org/wiki/Glance-v2-community-image-visibility-design? This has changed between Havana and Newton
-  - Behavior seems less strict than that document
 
 ## Answered Questions
 - Do we care about image members for public images?
@@ -154,3 +142,16 @@ Get an account driver and image manager for destination provider
   - Steve says tags probably out of sync between Atmosphere and OpenStack because Atmosphere sets tags on image creation but not on image update, bug to be fixed
 - Source of truth for image owner/members should be Atmosphere(2) or Glance DB for an existing provider?
   - Atmosphere(2)
+
+- Is `Application.created_by` in Atmosphere(2) the image owner?
+  - No, use `app.created_by_identity.project_name()`
+- How to determine Atmosphere(2) administrator account? `provider.admin.created_by.username`?
+  - `provider.admin.project_name()`
+- Do we care about start and end dates for ApplicationVersion? For InstanceSource? Where do we store start and end dates?
+  - Make start and end dates the same as InstanceSource of source provider
+- Ensure that Atmosphere administrator is always an image member?
+  - Yes
+- Is there a typical "staging directory" that we use on the Atmosphere server for images?
+  - `/storage`?
+- What do about https://wiki.openstack.org/wiki/Glance-v2-community-image-visibility-design? This has changed between Havana and Newton
+  - Behavior seems less strict than that document
