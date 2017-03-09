@@ -126,7 +126,7 @@ Get an account driver and image manager for destination provider
     - Since these UUIDs would be different on new cloud, they would need to be corrected during migration process
   - They may be deceptively labeled in Glance as `disk_format` of `qcow2`
   - Team has tried unsuccessfully to "convert" these to qcow2 etc in the past
-  - "First pass" of script can ignore these but ultimately we must have a strategy for migrating community AMI-based images and phasing out AMI-based base/featured images
+  - ~~"First pass" of script can ignore these but ultimately we must have a strategy for migrating community AMI-based images and phasing out AMI-based base/featured images~~
 
 ## Questions
 - In Atmosphere(2), are images owned by User or Group objects?
