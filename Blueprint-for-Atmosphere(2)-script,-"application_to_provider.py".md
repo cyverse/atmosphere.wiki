@@ -130,6 +130,7 @@ Get an account driver and image manager for destination provider
 
 ## Questions
 - In Atmosphere(2), are images owned by User or Group objects?
+- Does glance.images.update() PUT or PATCH (in REST nomenclature)? Does it matter here?
 
 ## Answered Questions
 - Do we care about image members for public images?
