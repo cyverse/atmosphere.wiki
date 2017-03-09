@@ -52,7 +52,7 @@ Get an account driver and image manager for destination provider
   - size
   - checksum
 
-# Check for existing ProviderMachine + InstanceSource for ApplicationVersion on destination provider
+#### Check for existing ProviderMachine + InstanceSource for ApplicationVersion on destination provider
 - If exists, we don't need to create one
 - If not exists, we will create one later
 
