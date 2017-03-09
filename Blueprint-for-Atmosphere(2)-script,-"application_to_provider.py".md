@@ -3,10 +3,9 @@ Use case: Adding a provider to Atmosphere(1) deployment, need to make applicatio
 This script makes an Application (a.k.a. image) available on a specified new
 provider by doing any/all of the following as needed:
 
- - Transfers image data one of two ways
-   - Using Glance API
-   - Future coming soon: using iRODS for Atmosphere(0)
- - Populates image metadata
+ - Populates Glance image metadata
+ - Transfers image data from existing provider
+   - Image data migrated using Glance API or iRODS for Atmosphere(0)
  - (Future coming soon) if Application uses an AMI-style image, ensures the
    kernel (AKI) and ramdisk (ARI) images are also present on destination
    provider, and sets appropriate properties
@@ -17,11 +16,12 @@ populated with image data/metadata (missing information will be added).
 
 ## Design Assumptions
 - Atmosphere(2) database is the source of truth for image metadata, so every time we touch a Glance image, we overwrite whatever is in Glance database with what Atmosphere(2) knows
+- User/tenant names are consistent across Atmosphere(2) and its providers. In other words, "edwins on provider A is the same tenant as edwins on provider B"
 
 ## Procedure
 ### Parse arguments
-- Fetch Application and Provider objects from user-provided application ID and provider ID
-- Fetch source Provider object from optional user-provided source provider ID
+- Fetch Application and destination Provider objects from user-provided application ID and provider ID
+- Optionally, fetch source Provider object from user-provided source provider ID
 
 ### Get Access to Destination Provider
 Get an account driver and image manager for destination provider
@@ -43,16 +43,16 @@ Get an account driver and image manager for destination provider
 - If specified by user calling script, ensure this ApplicationVersion has an InstanceSource+ProviderMachine for given source provider
 - If not specified, choose one *that is not the destination provider*
 - Get an account driver and image manager for source provider
+- Look up image UUID in source provider (ProviderMachine.identifier)
 
 #### Get Image-Specific Metadata from Source Provider
-- Look up image UUID in source provider (ProviderMachine.identifier)
 - Get source image metadata (JSON?) from Glance, which contains these things we need (maybe more?):
   - container_format
   - disk_format
   - size
   - checksum
 
-#### Check for existing ProviderMachine+InstanceSource on destination provider
+# Check for existing ProviderMachine + InstanceSource for ApplicationVersion on destination provider
 - If exists, we don't need to create one
 - If not exists, we will create one later
 
@@ -64,11 +64,11 @@ Get an account driver and image manager for destination provider
 #### Migrate Glance Image Data+Metadata
 ##### Populate Image Metadata (do this every time)
 - Fields:
+  - name (application.name)
   - container_format (from metadata of image in source provider)
   - disk_format (from metadata of image in source provider)
   - visibility (from Application.private)
   - owner UUID (determined earlier in script)
-  - members UUIDs (determined earlier in script)
   - tags (determined earlier in script)
   - application_name (application.name)
   - application_version (app_version.name?)
@@ -78,14 +78,16 @@ Get an account driver and image manager for destination provider
   - application_uuid (`str(application.uuid)`)
   - min_disk?
   - min_ram?
+- Set members UUIDs (determined earlier in script)
+
 
 ##### Populate Image Data (do this only if needed)
 - Get checksum of UUID on destination provider, compare with checksum in source provider
-- Loop until checksum matches between providers, or we try a few times and give up
-  - If using Glance client to transfer:
-    - Download image data from source provider
-      - Don't download image data if we already have a local copy and the checksum matches (Chromogenic fix or don't use Chromogenic?)
-    - Upload image data to destination provider
+  - If they don't match, we need to move data
+    - See if already we have a complete local copy of the image in source provider (based on checksum)
+      - If not, try downloading until checksum matches (or eventually give up)
+    - Upload local copy of image to deestination provider, keep trying until checksums match
+
   - If using iRODS to transfer:
     - Need to collect some new arguments
     - Derive iRODS path from glance location
@@ -133,6 +135,8 @@ Get an account driver and image manager for destination provider
 - Do we care about start and end dates for ApplicationVersion? For InstanceSource? Where do we store start and end dates?
 - Ensure that Atmosphere administrator is always an image member?
 - Is there a typical "staging directory" that we use on the Atmosphere server for images?
+- What do about https://wiki.openstack.org/wiki/Glance-v2-community-image-visibility-design? This has changed between Havana and Newton
+
 
 ## Answered Questions
 - Do we care about image members for public images?
