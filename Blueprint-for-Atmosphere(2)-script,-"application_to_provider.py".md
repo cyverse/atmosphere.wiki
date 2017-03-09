@@ -101,6 +101,29 @@ Get an account driver and image manager for destination provider
     - What to do about created_by_identity when Application owner has no identity on destination cloud? Leave blank?
   - What to do about end_date?
 
+## AMI-based images
+
+### AMI-based images background
+- Some images are AMI-based, i.e. they have dependent kernel ("AKI") and ramdisk ("ARI") images
+- We know an AMI-based image based on the `kernel_id` and `ramdisk_id` custom properties in Glance
+- There is also an "ami" `disk_format` and `container_format` but these may not be set properly for all AMI-based images, so we should not trust them
+- Atmosphere(2) doesn't know or care which images are AMI-based
+
+### AMI-based images migration strategy
+(**TODO**: update above blueprint to reflect this)
+
+- When we're migrating an image, see if it is AMI-based (both `kernel_id` and `ramdisk_id` are set, throw an exception if only one is set)
+- If so, we check if there are already AKI and ARI images in the destination provider with a "prev_provider_uuid" custom property that matches the source provider image's kernel_id/ramdisk_id (Get a list of all images, convert generator to real list, search it on prev_provider_uuid)
+- If candidate AKI/ARI images have been found in destination provider, ensure their checksums match the same on the source provider
+  - If so, we already have the AKI and ARI dependencies in the new provider. When setting image metadata in the destination provider, set the kernel_id and ramdisk_id metadata in the new provider to point to these images.
+  - If checksum doesn't match, or no matching AKI/ARI were found on destination provider, download the AKI and ARI images from the source provider and upload them to the destination provider
+    - Set metadata:
+      - Name matches image name in source provider
+      - Set "prev_provider_uuid" to match the image's UUID in the source provider
+- When setting image metadata for an AMI-based image on the destination provider, disk_format and container_format are always AMI, regardless of what was indicated in the source provider
+
+- When setting image metadata, `"ami" if ami_image is True else [whatever else]`
+
 ## Conversation with Steve 2017-02-27
 
 - Steve interested in using iRODS copy to skip glance download/upload, for clouds with iRODS-backed glance. download/upload not only takes longer, has been less reliable with many GBs of image data over HTTPS.
