@@ -16,7 +16,7 @@ populated with image data/metadata (missing information will be added).
 
 ## Design Assumptions
 - Atmosphere(2) database is the source of truth for image metadata, so every time we touch a Glance image, we overwrite whatever is in Glance database with what Atmosphere(2) knows
-- User/tenant names are consistent across Atmosphere(2) and its providers. In other words, "edwins on provider A is the same tenant as edwins on provider B"
+- User/tenant names are consistent across Atmosphere(2) and its providers. In other words, "edwins on provider A is the same project as edwins on provider B"
 
 ## Procedure
 ### Parse arguments
