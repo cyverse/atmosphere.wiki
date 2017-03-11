@@ -153,11 +153,10 @@ Get an account driver and image manager for destination provider
   - ~~"First pass" of script can ignore these but ultimately we must have a strategy for migrating community AMI-based images and phasing out AMI-based base/featured images~~
 
 ## Questions
-- In Atmosphere(2), are images owned by User or Group objects?
-- Does glance.images.update() PUT or PATCH (in REST nomenclature)? Does it matter here?
-  - [PUT vs PATCH](https://stackoverflow.com/questions/28459418/rest-api-put-vs-patch-with-real-life-examples)
 
 ## Answered Questions
+- Does glance.images.update() PUT or PATCH (in REST nomenclature)? Does it matter here?
+  - [PUT vs PATCH](https://stackoverflow.com/questions/28459418/rest-api-put-vs-patch-with-real-life-examples)
 - Do we care about image members for public images?
   - No, public images cannot have members per Glance API docs
 - Does image owner (in glance) matter? Do we care if it is 'atmoadmin' in all cases?
