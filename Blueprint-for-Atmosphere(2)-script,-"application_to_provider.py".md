@@ -17,7 +17,7 @@ populated with image data/metadata (missing information will be added).
 ## Design Assumptions
 - Atmosphere(2) database is the source of truth for image metadata, so every time we touch a Glance image, we overwrite whatever is in Glance database with what Atmosphere(2) knows
 - User/tenant names are consistent across Atmosphere(2) and its providers. In other words, "edwins on provider A is the same project as edwins on provider B"
-- Image UUIDs will be made to match on source and destination provider. If image UUID is already in use on destination provider, that image will be overwritten.
+- Image UUIDs will be made to match on source and destination provider. If image UUID is already in use on destination provider, that image will be overwritten. This also applies for kernel (AKI) and ramdisk (ARI) images for AMI-style images.
 
 ## Procedure
 ### Parse arguments
@@ -113,17 +113,19 @@ Get an account driver and image manager for destination provider
 ### AMI-based images migration strategy
 (**TODO**: update above blueprint to reflect this)
 
-- When we're migrating an image, see if it is AMI-based (both `kernel_id` and `ramdisk_id` are set, throw an exception if only one is set)
-- If so, we check if there are already AKI and ARI images in the destination provider with a UUID that matches the source provider image's kernel_id/ramdisk_id
-- If candidate AKI/ARI images have been found in destination provider, ensure their checksums match the same on the source provider
-  - If so, we already have the AKI and ARI dependencies in the new provider. When setting image metadata in the destination provider, set the kernel_id and ramdisk_id metadata in the new provider to point to these images.
-  - If checksum doesn't match, or no matching AKI/ARI were found on destination provider, download the AKI and ARI images from the source provider and upload them to the destination provider
-    - Set metadata:
-      - Name matches image name in source provider
-      - Set "prev_provider_uuid" to match the image's UUID in the source provider
-- When setting image metadata for an AMI-based image on the destination provider, disk_format and container_format are always AMI, regardless of what was indicated in the source provider
+- When we're migrating an image, see if it is AMI-based (both `kernel_id` and `ramdisk_id` are set, throw an exception if only one is set), if so, `ami_image = True`
 
-- When setting image metadata, `"ami" if ami_image is True else [whatever else]`
+When we populate image metadata for AMI-based image:
+- set kernel_id and ramdisk_id to same UUIDs as in source provider
+- disk_format and container_format are always AMI, regardless of what was indicated in the source provider
+
+We also do this for AMI-based images:
+- Confirm that are AKI/ARI images in source provider which match the AMI images's kernel_id and ramdisk_id
+- Get or create AKI and ARI images in destination provider (with same UUID as source AKI/ARIs)
+- Set metadata for AKI and ARI images in destination provider (how exactly?)
+      - Name matches image name in source provider
+      - Anything else?
+- `migrate_image_data` from AKI and ARI in source provider to destination provider
 
 ## Conversation with Steve 2017-02-27
 
