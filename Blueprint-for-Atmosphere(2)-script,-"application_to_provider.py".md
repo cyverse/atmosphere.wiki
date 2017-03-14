@@ -114,7 +114,7 @@ Get an account driver and image manager for destination provider
 (**TODO**: update above blueprint to reflect this)
 
 - When we're migrating an image, see if it is AMI-based (both `kernel_id` and `ramdisk_id` are set, throw an exception if only one is set)
-- If so, we check if there are already AKI and ARI images in the destination provider with a "prev_provider_uuid" custom property that matches the source provider image's kernel_id/ramdisk_id (Get a list of all images, convert generator to real list, search it on prev_provider_uuid)
+- If so, we check if there are already AKI and ARI images in the destination provider with a UUID that matches the source provider image's kernel_id/ramdisk_id
 - If candidate AKI/ARI images have been found in destination provider, ensure their checksums match the same on the source provider
   - If so, we already have the AKI and ARI dependencies in the new provider. When setting image metadata in the destination provider, set the kernel_id and ramdisk_id metadata in the new provider to point to these images.
   - If checksum doesn't match, or no matching AKI/ARI were found on destination provider, download the AKI and ARI images from the source provider and upload them to the destination provider
