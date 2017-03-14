@@ -20,6 +20,8 @@ populated with image data/metadata (missing information will be added).
 - Image UUIDs will be made to match on source and destination provider. If image UUID is already in use on destination provider, that image will be overwritten. This also applies for kernel (AKI) and ramdisk (ARI) images for AMI-style images.
 
 ## Procedure
+Note: the code has evolved and no longer follows these steps exactly. Still keeping this for posterity.
+
 ### Parse arguments
 - Fetch Application and destination Provider objects from user-provided application ID and provider ID
 - Optionally, fetch source Provider object from user-provided source provider ID
@@ -111,7 +113,6 @@ Get an account driver and image manager for destination provider
 - Atmosphere(2) doesn't know or care which images are AMI-based
 
 ### AMI-based images migration strategy
-(**TODO**: update above blueprint to reflect this)
 
 - When we're migrating an image, see if it is AMI-based (both `kernel_id` and `ramdisk_id` are set, throw an exception if only one is set), if so, `ami_image = True`
 
